@@ -224,9 +224,9 @@
       background: var(--panel-dark);
       border: 1px solid rgba(255, 255, 255, 0.2);
       color: #ffffff;
-      padding: 7px 12px;
+      padding: 7px 11px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -355,7 +355,7 @@
 
     <div class="cover-content">
       <h1>Salo Synth Gestual</h1>
-      <p>Levanta los dedos de tu mano izquierda para tocar acordes completos y los de la derecha para hacer melodías en vivo.</p>
+      <p>Levanta los dedos para tocar acordes o armónicos continuos y cantar en vivo.</p>
       <div class="form-box">
         <input type="text" id="user-name" placeholder="Tu nombre o apodo (opcional)" autocomplete="off" />
         <input type="email" id="user-email" placeholder="Tu correo electrónico (opcional)" autocomplete="off" />
@@ -374,7 +374,8 @@
         <span class="dot" id="status-dot"></span>
         <span id="status-text">Iniciando...</span>
       </div>
-      <div style="display:flex; gap:6px;">
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn-chip" id="btn-sound-mode">🎚️ Audio: Mixto</button>
         <button class="btn-chip" id="btn-bank">🎵 Modo: Pop</button>
         <button class="btn-chip" id="btn-record">🎥 Grabar</button>
         <button class="btn-chip" id="btn-flip">🔄</button>
@@ -389,8 +390,8 @@
 
     <div class="bottom-hud">
       <div class="hand-panel">
-        <div class="panel-title">Mano Izq · Acordes</div>
-        <div class="pads-row" id="chord-pads">
+        <div class="panel-title" id="left-panel-title">Mano Izq · Acordes</div>
+        <div class="pads-row" id="left-pads">
           <div class="pad" data-idx="0"><span class="f-lbl">Índ</span><span class="n-lbl">C</span></div>
           <div class="pad" data-idx="1"><span class="f-lbl">Med</span><span class="n-lbl">G</span></div>
           <div class="pad" data-idx="2"><span class="f-lbl">Anu</span><span class="n-lbl">Am</span></div>
@@ -399,8 +400,8 @@
       </div>
 
       <div class="hand-panel">
-        <div class="panel-title">Mano Der · Melodía</div>
-        <div class="pads-row" id="melody-pads">
+        <div class="panel-title" id="right-panel-title">Mano Der · Armónicos</div>
+        <div class="pads-row" id="right-pads">
           <div class="pad" data-idx="0"><span class="f-lbl">Índ</span><span class="n-lbl">Do5</span></div>
           <div class="pad" data-idx="1"><span class="f-lbl">Med</span><span class="n-lbl">Mi5</span></div>
           <div class="pad" data-idx="2"><span class="f-lbl">Anu</span><span class="n-lbl">Sol5</span></div>
@@ -457,13 +458,29 @@
       }
     };
 
-    const MELODY_NOTES = [
+    const LEFT_HARMONICS = [
+      { name: "Do4", freq: 261.63 },
+      { name: "Re4", freq: 293.66 },
+      { name: "Mi4", freq: 329.63 },
+      { name: "Fa4", freq: 349.23 }
+    ];
+
+    const RIGHT_HARMONICS = [
       { name: "Do5", freq: 523.25 },
       { name: "Mi5", freq: 659.25 },
       { name: "Sol5", freq: 783.99 },
       { name: "La5", freq: 880.00 }
     ];
 
+    // "mixed" = Izq Acordes / Der Armónicos | "guitar" = Ambos Acordes | "harmonics" = Ambos Armónicos
+    const SOUND_MODES = ["mixed", "guitar", "harmonics"];
+    const SOUND_MODE_LABELS = {
+      mixed: "🎚️ Audio: Mixto",
+      guitar: "🎚️ Audio: Todo Guitarra",
+      harmonics: "🎚️ Audio: Todo Armónicos"
+    };
+
+    let soundModeIndex = 0;
     let currentBankKey = "pop";
     let audioCtx = null;
     let masterGain = null;
@@ -471,15 +488,21 @@
     let analyser = null;
     let audioDestStream = null;
 
-    let activeChordVoices = [null, null, null, null];
-    let activeMelodyVoices = [null, null, null, null];
+    let activeLeftVoices = [null, null, null, null];
+    let activeRightVoices = [null, null, null, null];
 
-    const chordPads = document.querySelectorAll("#chord-pads .pad");
-    const melodyPads = document.querySelectorAll("#melody-pads .pad");
+    const leftPads = document.querySelectorAll("#left-pads .pad");
+    const rightPads = document.querySelectorAll("#right-pads .pad");
+    const leftPanelTitle = document.getElementById("left-panel-title");
+    const rightPanelTitle = document.getElementById("right-panel-title");
     const chordTitleEl = document.getElementById("active-chord-title");
     const melodyBadgeEl = document.getElementById("active-melody-badge");
     const waveCanvas = document.getElementById("wave_canvas");
     const waveCtx = waveCanvas.getContext("2d");
+
+    function getSoundMode() {
+      return SOUND_MODES[soundModeIndex];
+    }
 
     function initAudio() {
       if (audioCtx) return;
@@ -509,12 +532,7 @@
       drawWaveform();
     }
 
-    function startChordVoice(idx) {
-      if (activeChordVoices[idx]) return;
-      if (!audioCtx) initAudio();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-
-      const chord = CHORD_BANKS[currentBankKey].chords[idx];
+    function createChordVoice(chord, padEl) {
       const now = audioCtx.currentTime;
       const voiceGain = audioCtx.createGain();
       const filter = audioCtx.createBiquadFilter();
@@ -537,30 +555,11 @@
       filter.connect(voiceGain);
       voiceGain.connect(masterGain);
 
-      activeChordVoices[idx] = { oscs, voiceGain, name: chord.name };
-      chordPads[idx].classList.add("chord-on");
-      updateCenterLabels();
+      padEl.classList.add("chord-on");
+      return { oscs, voiceGain, name: chord.name, isChord: true, padEl };
     }
 
-    function stopChordVoice(idx) {
-      const voice = activeChordVoices[idx];
-      if (!voice) return;
-      const now = audioCtx.currentTime;
-      voice.voiceGain.gain.cancelScheduledValues(now);
-      voice.voiceGain.gain.setValueAtTime(Math.max(voice.voiceGain.gain.value, 0.001), now);
-      voice.voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-      voice.oscs.forEach(o => o.stop(now + 0.2));
-      activeChordVoices[idx] = null;
-      chordPads[idx].classList.remove("chord-on");
-      updateCenterLabels();
-    }
-
-    function startMelodyVoice(idx) {
-      if (activeMelodyVoices[idx]) return;
-      if (!audioCtx) initAudio();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-
-      const note = MELODY_NOTES[idx];
+    function createHarmonicVoice(note, padEl) {
       const now = audioCtx.currentTime;
       const voiceGain = audioCtx.createGain();
       voiceGain.gain.setValueAtTime(0.001, now);
@@ -574,40 +573,100 @@
       voiceGain.connect(masterGain);
       osc.start(now);
 
-      activeMelodyVoices[idx] = { osc, voiceGain, name: note.name };
-      melodyPads[idx].classList.add("note-on");
-      updateCenterLabels();
+      padEl.classList.add("note-on");
+      return { oscs: [osc], voiceGain, name: note.name, isChord: false, padEl };
     }
 
-    function stopMelodyVoice(idx) {
-      const voice = activeMelodyVoices[idx];
+    function stopVoiceSlot(voicesArray, idx) {
+      const voice = voicesArray[idx];
       if (!voice) return;
       const now = audioCtx.currentTime;
       voice.voiceGain.gain.cancelScheduledValues(now);
       voice.voiceGain.gain.setValueAtTime(Math.max(voice.voiceGain.gain.value, 0.001), now);
-      voice.voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
-      voice.osc.stop(now + 0.17);
-      activeMelodyVoices[idx] = null;
-      melodyPads[idx].classList.remove("note-on");
+      voice.voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      voice.oscs.forEach(o => o.stop(now + 0.18));
+      voice.padEl.classList.remove("chord-on", "note-on");
+      voicesArray[idx] = null;
+      updateCenterLabels();
+    }
+
+    function stopAllVoices() {
+      [0, 1, 2, 3].forEach(i => {
+        stopVoiceSlot(activeLeftVoices, i);
+        stopVoiceSlot(activeRightVoices, i);
+      });
+    }
+
+    function startLeftVoice(idx) {
+      if (activeLeftVoices[idx]) return;
+      if (!audioCtx) initAudio();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const mode = getSoundMode();
+      const padEl = leftPads[idx];
+      if (mode === "harmonics") {
+        activeLeftVoices[idx] = createHarmonicVoice(LEFT_HARMONICS[idx], padEl);
+      } else {
+        const chord = CHORD_BANKS[currentBankKey].chords[idx];
+        activeLeftVoices[idx] = createChordVoice(chord, padEl);
+      }
+      updateCenterLabels();
+    }
+
+    function startRightVoice(idx) {
+      if (activeRightVoices[idx]) return;
+      if (!audioCtx) initAudio();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const mode = getSoundMode();
+      const padEl = rightPads[idx];
+      if (mode === "guitar") {
+        const chord = CHORD_BANKS[currentBankKey].chords[idx];
+        activeRightVoices[idx] = createChordVoice(chord, padEl);
+      } else {
+        activeRightVoices[idx] = createHarmonicVoice(RIGHT_HARMONICS[idx], padEl);
+      }
       updateCenterLabels();
     }
 
     function updateCenterLabels() {
-      const activeChords = activeChordVoices.filter(Boolean).map(v => v.name);
-      const activeNotes = activeMelodyVoices.filter(Boolean).map(v => v.name);
-      chordTitleEl.textContent = activeChords.join(" + ");
-      melodyBadgeEl.textContent = activeNotes.length ? `${activeNotes.join(" · ")}` : "";
+      const activeLeft = activeLeftVoices.filter(Boolean).map(v => v.name);
+      const activeRight = activeRightVoices.filter(Boolean).map(v => v.name);
+      chordTitleEl.textContent = activeLeft.join(" + ");
+      melodyBadgeEl.textContent = activeRight.length ? `${activeRight.join(" · ")}` : "";
     }
 
     function updatePadLabels() {
-      const list = CHORD_BANKS[currentBankKey].chords;
-      chordPads.forEach((pad, i) => {
-        pad.querySelector(".n-lbl").textContent = list[i].name;
-      });
+      const mode = getSoundMode();
+      const chords = CHORD_BANKS[currentBankKey].chords;
+
+      if (mode === "harmonics") {
+        leftPanelTitle.textContent = "Mano Izq · Armónicos";
+        rightPanelTitle.textContent = "Mano Der · Armónicos";
+        leftPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = LEFT_HARMONICS[i].name);
+        rightPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = RIGHT_HARMONICS[i].name);
+      } else if (mode === "guitar") {
+        leftPanelTitle.textContent = "Mano Izq · Guitarra";
+        rightPanelTitle.textContent = "Mano Der · Guitarra";
+        leftPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = chords[i].name);
+        rightPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = chords[i].name);
+      } else {
+        leftPanelTitle.textContent = "Mano Izq · Acordes";
+        rightPanelTitle.textContent = "Mano Der · Armónicos";
+        leftPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = chords[i].name);
+        rightPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = RIGHT_HARMONICS[i].name);
+      }
     }
 
+    document.getElementById("btn-sound-mode").addEventListener("click", (e) => {
+      stopAllVoices();
+      soundModeIndex = (soundModeIndex + 1) % SOUND_MODES.length;
+      e.target.textContent = SOUND_MODE_LABELS[getSoundMode()];
+      updatePadLabels();
+    });
+
     document.getElementById("btn-bank").addEventListener("click", (e) => {
-      [0, 1, 2, 3].forEach(i => stopChordVoice(i));
+      stopAllVoices();
       currentBankKey = currentBankKey === "pop" ? "creep" : "pop";
       e.target.textContent = CHORD_BANKS[currentBankKey].label;
       updatePadLabels();
@@ -740,16 +799,16 @@
 
           if (isLeft) {
             leftSeen = true;
-            fingers.forEach((up, idx) => up ? startChordVoice(idx) : stopChordVoice(idx));
+            fingers.forEach((up, idx) => up ? startLeftVoice(idx) : stopVoiceSlot(activeLeftVoices, idx));
           } else {
             rightSeen = true;
-            fingers.forEach((up, idx) => up ? startMelodyVoice(idx) : stopMelodyVoice(idx));
+            fingers.forEach((up, idx) => up ? startRightVoice(idx) : stopVoiceSlot(activeRightVoices, idx));
           }
         }
       }
 
-      if (!leftSeen) [0, 1, 2, 3].forEach(i => stopChordVoice(i));
-      if (!rightSeen) [0, 1, 2, 3].forEach(i => stopMelodyVoice(i));
+      if (!leftSeen) [0, 1, 2, 3].forEach(i => stopVoiceSlot(activeLeftVoices, i));
+      if (!rightSeen) [0, 1, 2, 3].forEach(i => stopVoiceSlot(activeRightVoices, i));
 
       ctx.restore();
 
