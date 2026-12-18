@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sintetizador Gestual Pentatónico</title>
+  <!-- MediaPipe Hands -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #0a0b10;
+      --panel: rgba(18, 21, 32, 0.85);
+      --accent: #00f5d4;
+      --accent2: #9b5de5;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Pantalla de inicio / permisos */
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #161b2e 0%, #0a0b10 100%);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #start-screen h1 {
+      font-size: 1.8rem;
+      margin-bottom: 12px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    #start-screen p {
+      color: var(--muted);
+      max-width: 420px;
+      line-height: 1.5;
+      margin-bottom: 24px;
+      font-size: 0.95rem;
+    }
+
+    .instructions-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 28px;
+      max-width: 420px;
+      width: 100%;
+      text-align: left;
+      font-size: 0.88rem;
+    }
+
+    .instructions-card div {
+      margin-bottom: 8px;
+    }
+
+    .instructions-card div:last-child {
+      margin-bottom: 0;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #00bbf9);
+      color: #050811;
+      border: none;
+      padding: 14px 32px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 0 25px rgba(0, 245, 212, 0.35);
+      transition: transform 0.15s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    /* Contenedor de cámara y canvas */
+    #stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    video#input_video {
+      display: none;
+    }
+
+    canvas#output_canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Barra superior */
+    .top-bar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .pill {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+
+    .dot.active {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .btn-icon {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    /* Indicadores laterales de expresión (Mano Izquierda) */
+    .expression-hud {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .vol-bar-container {
+      width: 10px;
+      height: 110px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    #vol-fill {
+      width: 100%;
+      height: 60%;
+      background: linear-gradient(to top, var(--accent2), var(--accent));
+      transition: height 0.08s linear;
+    }
+
+    .hud-label {
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Panel inferior: Notas y Looper */
+    .bottom-hud {
+      position: absolute;
+      bottom: 16px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .looper-bar {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-loop {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-loop.recording {
+      border-color: #ef4444;
+      color: #ef4444;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+    }
+
+    .btn-loop.playing {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .notes-dock {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 10px;
+      border-radius: 18px;
+    }
+    .note-pad {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 4px;
+      text-align: center;
+      transition: all 0.1s ease;
+    }
+
+    .note-pad .finger-name {
+      font-size: 0.65rem;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .note-pad .note-name {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .note-pad.active {
+      background: rgba(0, 245, 212, 0.22);
+      border-color: var(--accent);
+      transform: translateY(-4px);
+      box-shadow: 0 4px 15px rgba(0, 245, 212, 0.35);
+    }
+
+    .note-pad.active .note-name {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Pantalla de inicio -->
+  <div id="start-screen">
+    <h1>Sintetizador Gestual</h1>
+    <p>Compón melodías armónicas en tiempo real usando la cámara de tu celular y el movimiento de tus manos.</p>
+    <div class="instructions-card">
+      <div>🖐️ <strong>Mano Derecha (Notas):</strong> Levanta cada dedo para tocar <em>Do, Re, Mi, Sol, La</em> (escala pentatónica sin desafinación).</div>
+      <div>🎚️ <strong>Mano Izquierda (Expresión):</strong> Súbela o bájala para controlar el volumen. Abre los dedos para un timbre brillante o cierra el puño para un tono cálido.</div>
+      <div>🔁 <strong>Looper:</strong> Graba hasta 8 segundos y improvisa encima.</div>
+    </div>
+    <button class="btn-primary" id="btn-start">Activar Cámara y Audio</button>
+  </div>
+
+  <!-- Escenario principal -->
+  <div id="stage">
+    <video id="input_video" playsinline></video>
+    <canvas id="output_canvas"></canvas>
+
+    <!-- HUD Superior -->
+    <div class="top-bar">
+      <div class="pill">
+        <span class="dot" id="status-dot"></span>
+        <span id="status-text">Esperando cámara...</span>
+      </div>
+      <button class="btn-icon" id="btn-flip">🔄 Cambiar Cámara</button>
+    </div>
+
+    <!-- HUD Lateral (Volumen y Timbre) -->
+    <div class="expression-hud">
+      <span class="hud-label">Vol</span>
+      <div class="vol-bar-container">
+        <div id="vol-fill"></div>
+      </div>
+      <span class="hud-label" id="timbre-label">Suave</span>
+    </div>
+
+    <!-- HUD Inferior (Looper y Notas) -->
+    <div class="bottom-hud">
+      <div class="looper-bar">
+        <button class="btn-loop" id="btn-rec">⏺ Grabar Bucle (8s)</button>
+        <button class="btn-loop" id="btn-clear" style="display:none;">🗑 Borrar</button>
+      </div>
+
+      <div class="notes-dock">
+        <div class="note-pad" data-note="0">
+          <span class="finger-name">Pulgar</span>
+          <span class="note-name">Do4</span>
+        </div>
+        <div class="note-pad" data-note="1">
+          <span class="finger-name">Índice</span>
+          <span class="note-name">Re4</span>
+        </div>
+        <div class="note-pad" data-note="2">
+          <span class="finger-name">Medio</span>
+          <span class="note-name">Mi4</span>
+        </div>
+        <div class="note-pad" data-note="3">
+          <span class="finger-name">Anular</span>
+          <span class="note-name">Sol4</span>
+        </div>
+        <div class="note-pad" data-note="4">
+          <span class="finger-name">Meñique</span>
+          <span class="note-name">La4</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- CONFIGURACIÓN MUSICAL (Escala Pentatónica Mayor en Do) ---
+    const NOTES = [
+      { name: 'Do4', freq: 261.63 },
+      { name: 'Re4', freq: 293.66 },
+      { name: 'Mi4', freq: 329.63 },
+      { name: 'Sol4', freq: 392.00 },
+      { name: 'La4', freq: 440.00 }
+    ];
+
+    let audioCtx = null;
+    let masterGain = null;
+    let filterNode = null;
+    let delayNode = null;
+    let feedbackGain = null;
+
+    let currentVolume = 0.65;
+    let isBrightTimbre = false;
+    let activeFingers = [false, false, false, false, false];
+
+    // Variables del Looper
+    let isRecording = false;
+    let isLoopPlaying = false;
+    let recordStartTime = 0;
+    let loopEvents = [];
+    let loopTimers = [];
+    let loopDuration = 8000;
+
+    // Variables de Cámara
+    let facingMode = 'user'; // 'user' (frontal) o 'environment' (trasera)
+    let stream = null;
+    let hands = null;
+    let animFrameId = null;
+
+    const videoEl = document.getElementById('input_video');
+    const canvasEl = document.getElementById('output_canvas');
+    const ctx = canvasEl.getContext('2d');
+    const notePads = document.querySelectorAll('.note-pad');
+    const volFill = document.getElementById('vol-fill');
+    const timbreLabel = document.getElementById('timbre-label');
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+
+    // --- MOTOR DE AUDIO (Web Audio API) ---
+    function initAudio() {
+      if (audioCtx) return;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = currentVolume;
+
+      filterNode = audioCtx.createBiquadFilter();
+      filterNode.type = 'lowpass';
+      filterNode.frequency.value = 1800;
+
+      // Eco ambiental suave
+      delayNode = audioCtx.createDelay();
+      delayNode.delayTime.value = 0.28;
+      feedbackGain = audioCtx.createGain();
+      feedbackGain.gain.value = 0.25;
+
+      filterNode.connect(masterGain);
+      filterNode.connect(delayNode);
+      delayNode.connect(feedbackGain);
+      feedbackGain.connect(delayNode);
+      delayNode.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+    }
+
+    function playNote(index, fromLooper = false) {
+      if (!audioCtx) initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const note = NOTES[index];
+      const now = audioCtx.currentTime;
+
+      // Oscilador principal
+      const osc1 = audioCtx.createOscillator();
+      osc1.type = isBrightTimbre ? 'triangle' : 'sine';
+      osc1.frequency.setValueAtTime(note.freq, now);
+
+      // Oscilador armónico (octava superior cuando la mano izquierda está abierta)
+      const osc2 = audioCtx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(note.freq * 2, now);
+
+      const noteGain = audioCtx.createGain();
+      const harmGain = audioCtx.createGain();
+      harmGain.gain.value = isBrightTimbre ? 0.22 : 0.03;
+
+      // Envolvente ADSR suave tipo pad/marimba
+      noteGain.gain.setValueAtTime(0.001, now);
+      noteGain.gain.exponentialRampToValueAtTime(0.45, now + 0.04);
+      noteGain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+
+      osc1.connect(noteGain);
+      osc2.connect(harmGain);
+      harmGain.connect(noteGain);
+      noteGain.connect(filterNode);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 1.15);
+      osc2.stop(now + 1.15);
+
+      // Feedback visual
+      highlightPad(index);
+
+      // Grabar en looper si está activo
+      if (isRecording && !fromLooper) {
+        loopEvents.push({
+          time: performance.now() - recordStartTime,
+          noteIndex: index
+        });
+      }
+    }
+
+    function highlightPad(index) {
+      const pad = notePads[index];
+      if (!pad) return;
+      pad.classList.add('active');
+      setTimeout(() => {
+        if (!activeFingers[index]) pad.classList.remove('active');
+      }, 250);
+    }
+
+    // Permitir tocar también con el dedo en pantalla
+    notePads.forEach((pad, idx) => {
+      pad.addEventListener('pointerdown', () => playNote(idx));
+    });
+
+    // --- LÓGICA DEL LOOPER ---
+    const btnRec = document.getElementById('btn-rec');
+    const btnClear = document.getElementById('btn-clear');
+
+    btnRec.addEventListener('click', () => {
+      if (!isRecording && !isLoopPlaying) {
+        startRecording();
+      } else if (isRecording) {
+        stopRecordingAndPlay();
+      } else if (isLoopPlaying) {
+        stopLoopPlayback();
+      }
+    });
+
+    btnClear.addEventListener('click', () => {
+      stopLoopPlayback();
+      loopEvents = [];
+      btnClear.style.display = 'none';
+      btnRec.textContent = '⏺ Grabar Bucle (8s)';
+    });
+
+    function startRecording() {
+      initAudio();
+      loopEvents = [];
+      isRecording = true;
+      recordStartTime = performance.now();
+      btnRec.classList.add('recording');
+      btnRec.textContent = '⏹ Detener (Grabando...)';
+
+      setTimeout(() => {
+        if (isRecording) stopRecordingAndPlay();
+      }, loopDuration);
+    }
+
+    function stopRecordingAndPlay() {
+      isRecording = false;
+      btnRec.classList.remove('recording');
+
+      if (loopEvents.length === 0) {
+        btnRec.textContent = '⏺ Grabar Bucle (8s)';
+        return;
+      }
+
+      isLoopPlaying = true;
+      btnRec.classList.add('playing');
+      btnRec.textContent = '⏸ Pausar Bucle';
+      btnClear.style.display = 'inline-block';
+      scheduleLoop();
+    }
+
+    function scheduleLoop() {
+      if (!isLoopPlaying) return;
+      loopTimers.forEach(t => clearTimeout(t));
+      loopTimers = [];
+
+      loopEvents.forEach(ev => {
+        const timer = setTimeout(() => {
+          if (isLoopPlaying) playNote(ev.noteIndex, true);
+        }, ev.time);
+        loopTimers.push(timer);
+      });
+
+      const repeatTimer = setTimeout(() => {
+        if (isLoopPlaying) scheduleLoop();
+      }, loopDuration);
+      loopTimers.push(repeatTimer);
+    }
+
+    function stopLoopPlayback() {
+      isLoopPlaying = false;
+      loopTimers.forEach(t => clearTimeout(t));
+      loopTimers = [];
+      btnRec.classList.remove('playing');
+      if (loopEvents.length > 0) {
+        btnRec.textContent = '▶ Reanudar Bucle';
+      }
+    }
+
+    // --- DETECCIÓN DE GESTOS CON MEDIAPIPE HANDS ---
+    function getFingerStates(landmarks, handednessLabel) {
+      // Índices de puntas y articulaciones en MediaPipe:
+      // Pulgar: 4 vs 3 | Índice: 8 vs 6 | Medio: 12 vs 10 | Anular: 16 vs 14 | Meñique: 20 vs 18
+      const states = [false, false, false, false, false];
+
+      // Pulgar (eje X según mano y modo espejo)
+      const isRight = handednessLabel === 'Right';
+      if (facingMode === 'user') {
+        states[0] = isRight ? landmarks[4].x < landmarks[3].x : landmarks[4].x > landmarks[3].x;
+      } else {
+        states[0] = isRight ? landmarks[4].x > landmarks[3].x : landmarks[4].x < landmarks[3].x;
+      }
+
+      // Otros 4 dedos (eje Y: menor Y significa más arriba en pantalla)
+      const tips = [8, 12, 16, 20];
+      const pips = [6, 10, 14, 18];
+      for (let i = 0; i < 4; i++) {
+        states[i + 1] = landmarks[tips[i]].y < landmarks[pips[i]].y;
+      }
+      return states;
+    }
+
+    function onResults(results) {
+      canvasEl.width = videoEl.videoWidth || window.innerWidth;
+      canvasEl.height = videoEl.videoHeight || window.innerHeight;
+
+      ctx.save();
+      ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+
+      // Efecto espejo en cámara frontal
+      if (facingMode === 'user') {
+        ctx.translate(canvasEl.width, 0);
+        ctx.scale(-1, 1);
+      }
+
+      ctx.drawImage(results.image, 0, 0, canvasEl.width, canvasEl.height);
+
+      // Capa oscura sutil para resaltar el esqueleto neón
+      ctx.fillStyle = 'rgba(10, 11, 16, 0.35)';
+      ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+
+      let detectedHands = 0;
+
+      if (results.multiHandLandmarks && results.multiHandedness) {
+        detectedHands = results.multiHandLandmarks.length;
+
+        for (let i = 0; i < detectedHands; i++) {
+          const landmarks = results.multiHandLandmarks[i];
+          const label = results.multiHandedness[i].label; // 'Left' o 'Right'
+
+          // En cámara frontal MediaPipe invierte etiquetas por el espejo
+          const effectiveHand = facingMode === 'user'
+            ? (label === 'Left' ? 'Right' : 'Left')
+            : label;
+
+          const isNoteHand = effectiveHand === 'Right';
+          const color = isNoteHand ? '#00f5d4' : '#9b5de5';
+
+          drawConnectors(ctx, landmarks, HAND_CONNECTIONS, { color: color, lineWidth: 3 });
+          drawLandmarks(ctx, landmarks, { color: '#ffffff', lineWidth: 1, radius: 4 });
+
+          const fingers = getFingerStates(landmarks, label);
+
+          if (isNoteHand) {
+            // MANO DERECHA: Dispara notas al levantar cada dedo
+            for (let f = 0; f < 5; f++) {
+              if (fingers[f] && !activeFingers[f]) {
+                playNote(f);
+              }
+              activeFingers[f] = fingers[f];
+              if (fingers[f]) {
+                notePads[f].classList.add('active');
+              } else {
+                notePads[f].classList.remove('active');
+              }
+            }
+          } else {
+            // MANO IZQUIERDA: Volumen (altura Y) y Timbre (dedos abiertos)
+            const wristY = landmarks[0].y; // 0 arriba, 1 abajo
+            const clampedY = Math.min(Math.max(wristY, 0.15), 0.85);
+            const vol = 1 - ((clampedY - 0.15) / 0.70);
+            currentVolume = Math.max(0.05, Math.min(1, vol));
+
+            if (masterGain && audioCtx) {
+              masterGain.gain.setTargetAtTime(currentVolume, audioCtx.currentTime, 0.05);
+            }
+            volFill.style.height = `${Math.round(currentVolume * 100)}%`;
+
+            const openCount = fingers.filter(Boolean).length;
+            isBrightTimbre = openCount >= 3;
+            timbreLabel.textContent = isBrightTimbre ? 'Brillo' : 'Cálido';
+
+            if (filterNode && audioCtx) {
+              const targetFreq = isBrightTimbre ? 3400 : 950;
+              filterNode.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.08);
+            }
+          }
+        }
+      }
+
+      ctx.restore();
+
+      if (detectedHands > 0) {
+        statusDot.classList.add('active');
+        statusText.textContent = detectedHands === 2 ? 'Ambas manos activas' : '1 mano detectada';
+      } else {
+        statusDot.classList.remove('active');
+        statusText.textContent = 'Muestra tus manos a la cámara';
+        activeFingers = [false, false, false, false, false];
+        notePads.forEach(p => p.classList.remove('active'));
+      }
+    }
+
+    async function startCamera() {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+      }
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        if (!hands) {
+          hands = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          });
+          hands.setOptions({
+            maxNumHands: 2,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.65,
+            minTrackingConfidence: 0.6
+          });
+          hands.onResults(onResults);
+        }
+
+        async function processFrame() {
+          if (videoEl.readyState >= 2) {
+            await hands.send({ image: videoEl });
+          }
+          animFrameId = requestAnimationFrame(processFrame);
+        }
+        processFrame();
+      } catch (err) {
+        statusText.textContent = 'Error de cámara: verifica permisos';
+        console.error(err);
+      }
+    }
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      initAudio();
+      document.getElementById('start-screen').style.display = 'none';
+      startCamera();
+    });
+
+    document.getElementById('btn-flip').addEventListener('click', () => {
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      startCamera();
+    });
+  </script>
+</body>
+</html>
