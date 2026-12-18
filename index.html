@@ -355,7 +355,7 @@
 
     <div class="cover-content">
       <h1>Salo Synth Gestual</h1>
-      <p>Levanta los dedos para tocar la escala Do–Re–Mi–Fa–Sol–La–Si–Do o cambiar a acordes de guitarra.</p>
+      <p>Levanta los dedos para tocar Escala Do–Do, Armónicos, Acordes de Guitarra o Mixto.</p>
       <div class="form-box">
         <input type="text" id="user-name" placeholder="Tu nombre o apodo (opcional)" autocomplete="off" />
         <input type="email" id="user-email" placeholder="Tu correo electrónico (opcional)" autocomplete="off" />
@@ -412,8 +412,8 @@
   </div>
 
   <script>
-    const TELEGRAM_BOT_TOKEN = "9299428057:AAGy2BkzhxeAT1xJXs3p6fQP3VK36Cql1wo"; //[span_1](start_span)[span_1](end_span)
-    const TELEGRAM_CHAT_ID = "7522504760"; //[span_2](start_span)[span_2](end_span)
+    const TELEGRAM_BOT_TOKEN = "9299428057:AAGy2BkzhxeAT1xJXs3p6fQP3VK36Cql1wo";
+    const TELEGRAM_CHAT_ID = "7522504760";
     let notificationSent = false;
 
     function getDeviceSummary() {
@@ -488,12 +488,26 @@
       { name: "Do5", freq: 523.25 }
     ];
 
-    // Por defecto "scale" (Do-Re-Mi-Fa-Sol-La-Si-Do), luego "mixed", luego "guitar"
-    const SOUND_MODES = ["scale", "mixed", "guitar"];
+    const HARMONICS_LEFT = [
+      { name: "Do4", freq: 261.63 },
+      { name: "Re4", freq: 293.66 },
+      { name: "Mi4", freq: 329.63 },
+      { name: "Fa4", freq: 349.23 }
+    ];
+
+    const HARMONICS_RIGHT = [
+      { name: "Do5", freq: 523.25 },
+      { name: "Mi5", freq: 659.25 },
+      { name: "Sol5", freq: 783.99 },
+      { name: "La5", freq: 880.00 }
+    ];
+
+    const SOUND_MODES = ["scale", "harmonics", "guitar", "mixed"];
     const SOUND_MODE_LABELS = {
       scale: "🎚️ Audio: Escala Do–Do",
-      mixed: "🎚️ Audio: Mixto",
-      guitar: "🎚️ Audio: Todo Guitarra"
+      harmonics: "🎚️ Audio: Armónicos",
+      guitar: "🎚️ Audio: Todo Guitarra",
+      mixed: "🎚️ Audio: Mixto"
     };
 
     let soundModeIndex = 0;
@@ -575,22 +589,34 @@
       return { oscs, voiceGain, name: chord.name, padEl };
     }
 
-    function createHarmonicVoice(note, padEl) {
+    function createHarmonicVoice(note, padEl, isOvertone = false) {
       const now = audioCtx.currentTime;
       const voiceGain = audioCtx.createGain();
       voiceGain.gain.setValueAtTime(0.001, now);
       voiceGain.gain.exponentialRampToValueAtTime(0.32, now + 0.05);
 
       const osc = audioCtx.createOscillator();
-      osc.type = "triangle";
+      osc.type = isOvertone ? "sine" : "triangle";
       osc.frequency.setValueAtTime(note.freq, now);
-
       osc.connect(voiceGain);
-      voiceGain.connect(masterGain);
       osc.start(now);
 
+      const oscs = [osc];
+      if (isOvertone) {
+        const overtone = audioCtx.createOscillator();
+        const overtoneGain = audioCtx.createGain();
+        overtone.type = "sine";
+        overtone.frequency.setValueAtTime(note.freq * 2, now);
+        overtoneGain.gain.value = 0.25;
+        overtone.connect(overtoneGain);
+        overtoneGain.connect(voiceGain);
+        overtone.start(now);
+        oscs.push(overtone);
+      }
+
+      voiceGain.connect(masterGain);
       padEl.classList.add("note-on");
-      return { oscs: [osc], voiceGain, name: note.name, padEl };
+      return { oscs, voiceGain, name: note.name, padEl };
     }
 
     function stopVoiceSlot(voicesArray, idx) {
@@ -621,7 +647,9 @@
       const mode = getSoundMode();
       const padEl = leftPads[idx];
       if (mode === "scale") {
-        activeLeftVoices[idx] = createHarmonicVoice(SCALE_LEFT[idx], padEl);
+        activeLeftVoices[idx] = createHarmonicVoice(SCALE_LEFT[idx], padEl, false);
+      } else if (mode === "harmonics") {
+        activeLeftVoices[idx] = createHarmonicVoice(HARMONICS_LEFT[idx], padEl, true);
       } else {
         const chord = CHORD_BANKS[currentBankKey].chords[idx];
         activeLeftVoices[idx] = createChordVoice(chord, padEl);
@@ -639,8 +667,10 @@
       if (mode === "guitar") {
         const chord = CHORD_BANKS[currentBankKey].chords[idx];
         activeRightVoices[idx] = createChordVoice(chord, padEl);
+      } else if (mode === "harmonics") {
+        activeRightVoices[idx] = createHarmonicVoice(HARMONICS_RIGHT[idx], padEl, true);
       } else {
-        activeRightVoices[idx] = createHarmonicVoice(SCALE_RIGHT[idx], padEl);
+        activeRightVoices[idx] = createHarmonicVoice(SCALE_RIGHT[idx], padEl, false);
       }
       updateCenterLabels();
     }
@@ -661,6 +691,11 @@
         rightPanelTitle.textContent = "Mano Der · Escala (2/2)";
         leftPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = SCALE_LEFT[i].name);
         rightPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = SCALE_RIGHT[i].name);
+      } else if (mode === "harmonics") {
+        leftPanelTitle.textContent = "Mano Izq · Armónicos";
+        rightPanelTitle.textContent = "Mano Der · Armónicos";
+        leftPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = HARMONICS_LEFT[i].name);
+        rightPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = HARMONICS_RIGHT[i].name);
       } else if (mode === "guitar") {
         leftPanelTitle.textContent = "Mano Izq · Guitarra";
         rightPanelTitle.textContent = "Mano Der · Guitarra";
