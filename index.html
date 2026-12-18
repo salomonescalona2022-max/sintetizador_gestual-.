@@ -355,7 +355,7 @@
 
     <div class="cover-content">
       <h1>Salo Synth Gestual</h1>
-      <p>Levanta los dedos para tocar acordes o armónicos continuos y cantar en vivo.</p>
+      <p>Levanta los dedos para tocar la escala Do–Re–Mi–Fa–Sol–La–Si–Do o cambiar a acordes de guitarra.</p>
       <div class="form-box">
         <input type="text" id="user-name" placeholder="Tu nombre o apodo (opcional)" autocomplete="off" />
         <input type="email" id="user-email" placeholder="Tu correo electrónico (opcional)" autocomplete="off" />
@@ -375,7 +375,7 @@
         <span id="status-text">Iniciando...</span>
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="btn-chip" id="btn-sound-mode">🎚️ Audio: Mixto</button>
+        <button class="btn-chip" id="btn-sound-mode">🎚️ Audio: Escala Do–Do</button>
         <button class="btn-chip" id="btn-bank">🎵 Modo: Pop</button>
         <button class="btn-chip" id="btn-record">🎥 Grabar</button>
         <button class="btn-chip" id="btn-flip">🔄</button>
@@ -390,41 +390,57 @@
 
     <div class="bottom-hud">
       <div class="hand-panel">
-        <div class="panel-title" id="left-panel-title">Mano Izq · Acordes</div>
+        <div class="panel-title" id="left-panel-title">Mano Izq · Escala (1/2)</div>
         <div class="pads-row" id="left-pads">
-          <div class="pad" data-idx="0"><span class="f-lbl">Índ</span><span class="n-lbl">C</span></div>
-          <div class="pad" data-idx="1"><span class="f-lbl">Med</span><span class="n-lbl">G</span></div>
-          <div class="pad" data-idx="2"><span class="f-lbl">Anu</span><span class="n-lbl">Am</span></div>
-          <div class="pad" data-idx="3"><span class="f-lbl">Meñ</span><span class="n-lbl">F</span></div>
+          <div class="pad" data-idx="0"><span class="f-lbl">Índ</span><span class="n-lbl">Do</span></div>
+          <div class="pad" data-idx="1"><span class="f-lbl">Med</span><span class="n-lbl">Re</span></div>
+          <div class="pad" data-idx="2"><span class="f-lbl">Anu</span><span class="n-lbl">Mi</span></div>
+          <div class="pad" data-idx="3"><span class="f-lbl">Meñ</span><span class="n-lbl">Fa</span></div>
         </div>
       </div>
 
       <div class="hand-panel">
-        <div class="panel-title" id="right-panel-title">Mano Der · Armónicos</div>
+        <div class="panel-title" id="right-panel-title">Mano Der · Escala (2/2)</div>
         <div class="pads-row" id="right-pads">
-          <div class="pad" data-idx="0"><span class="f-lbl">Índ</span><span class="n-lbl">Do5</span></div>
-          <div class="pad" data-idx="1"><span class="f-lbl">Med</span><span class="n-lbl">Mi5</span></div>
-          <div class="pad" data-idx="2"><span class="f-lbl">Anu</span><span class="n-lbl">Sol5</span></div>
-          <div class="pad" data-idx="3"><span class="f-lbl">Meñ</span><span class="n-lbl">La5</span></div>
+          <div class="pad" data-idx="0"><span class="f-lbl">Índ</span><span class="n-lbl">Sol</span></div>
+          <div class="pad" data-idx="1"><span class="f-lbl">Med</span><span class="n-lbl">La</span></div>
+          <div class="pad" data-idx="2"><span class="f-lbl">Anu</span><span class="n-lbl">Si</span></div>
+          <div class="pad" data-idx="3"><span class="f-lbl">Meñ</span><span class="n-lbl">Do5</span></div>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    const TELEGRAM_BOT_TOKEN = "9299428057:AAGy2BkzhxeAT1xJXs3p6fQP3VK36Cql1wo";
-    const TELEGRAM_CHAT_ID = "7522504760";
+    const TELEGRAM_BOT_TOKEN = "9299428057:AAGy2BkzhxeAT1xJXs3p6fQP3VK36Cql1wo"; //[span_1](start_span)[span_1](end_span)
+    const TELEGRAM_CHAT_ID = "7522504760"; //[span_2](start_span)[span_2](end_span)
     let notificationSent = false;
+
+    function getDeviceSummary() {
+      const ua = navigator.userAgent || "";
+      const isAndroid = /Android/i.test(ua);
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const isMobile = isAndroid || isIOS || /Mobi/i.test(ua);
+
+      let platform = "Computadora";
+      if (isAndroid) platform = "Teléfono Android";
+      else if (isIOS) platform = "iPhone/iPad (sin modelo exacto)";
+      else if (/Windows/i.test(ua)) platform = "PC Windows";
+      else if (/Mac/i.test(ua)) platform = "Mac";
+
+      return `${isMobile ? "Móvil" : "Escritorio"} · ${platform}`;
+    }
 
     function notifyTelegramEntry(name, email) {
       if (notificationSent) return;
       notificationSent = true;
       if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
 
+      const device = getDeviceSummary();
       const hasInfo = Boolean(name || email);
       const text = hasInfo
-        ? `🎹 *Alguien entró a jugar en Salo Synth Gestual*\n👤 *Nombre:* ${name || "No indicado"}\n📧 *Correo:* ${email || "No indicado"}`
-        : `🎹 *Alguien entró a jugar en Salo Synth Gestual*\n👤 *Usuario:* Anónimo (no dejó nombre ni correo)`;
+        ? `🎹 *Alguien entró a jugar en Salo Synth Gestual*\n👤 *Nombre:* ${name || "No indicado"}\n📧 *Correo:* ${email || "No indicado"}\n📱 *Dispositivo:* ${device}`
+        : `🎹 *Alguien entró a jugar en Salo Synth Gestual*\n👤 *Usuario:* Anónimo\n📱 *Dispositivo:* ${device}`;
 
       fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
         method: "POST",
@@ -458,26 +474,26 @@
       }
     };
 
-    const LEFT_HARMONICS = [
-      { name: "Do4", freq: 261.63 },
-      { name: "Re4", freq: 293.66 },
-      { name: "Mi4", freq: 329.63 },
-      { name: "Fa4", freq: 349.23 }
+    const SCALE_LEFT = [
+      { name: "Do", freq: 261.63 },
+      { name: "Re", freq: 293.66 },
+      { name: "Mi", freq: 329.63 },
+      { name: "Fa", freq: 349.23 }
     ];
 
-    const RIGHT_HARMONICS = [
-      { name: "Do5", freq: 523.25 },
-      { name: "Mi5", freq: 659.25 },
-      { name: "Sol5", freq: 783.99 },
-      { name: "La5", freq: 880.00 }
+    const SCALE_RIGHT = [
+      { name: "Sol", freq: 392.00 },
+      { name: "La", freq: 440.00 },
+      { name: "Si", freq: 493.88 },
+      { name: "Do5", freq: 523.25 }
     ];
 
-    // "mixed" = Izq Acordes / Der Armónicos | "guitar" = Ambos Acordes | "harmonics" = Ambos Armónicos
-    const SOUND_MODES = ["mixed", "guitar", "harmonics"];
+    // Por defecto "scale" (Do-Re-Mi-Fa-Sol-La-Si-Do), luego "mixed", luego "guitar"
+    const SOUND_MODES = ["scale", "mixed", "guitar"];
     const SOUND_MODE_LABELS = {
+      scale: "🎚️ Audio: Escala Do–Do",
       mixed: "🎚️ Audio: Mixto",
-      guitar: "🎚️ Audio: Todo Guitarra",
-      harmonics: "🎚️ Audio: Todo Armónicos"
+      guitar: "🎚️ Audio: Todo Guitarra"
     };
 
     let soundModeIndex = 0;
@@ -556,7 +572,7 @@
       voiceGain.connect(masterGain);
 
       padEl.classList.add("chord-on");
-      return { oscs, voiceGain, name: chord.name, isChord: true, padEl };
+      return { oscs, voiceGain, name: chord.name, padEl };
     }
 
     function createHarmonicVoice(note, padEl) {
@@ -574,7 +590,7 @@
       osc.start(now);
 
       padEl.classList.add("note-on");
-      return { oscs: [osc], voiceGain, name: note.name, isChord: false, padEl };
+      return { oscs: [osc], voiceGain, name: note.name, padEl };
     }
 
     function stopVoiceSlot(voicesArray, idx) {
@@ -604,8 +620,8 @@
 
       const mode = getSoundMode();
       const padEl = leftPads[idx];
-      if (mode === "harmonics") {
-        activeLeftVoices[idx] = createHarmonicVoice(LEFT_HARMONICS[idx], padEl);
+      if (mode === "scale") {
+        activeLeftVoices[idx] = createHarmonicVoice(SCALE_LEFT[idx], padEl);
       } else {
         const chord = CHORD_BANKS[currentBankKey].chords[idx];
         activeLeftVoices[idx] = createChordVoice(chord, padEl);
@@ -624,7 +640,7 @@
         const chord = CHORD_BANKS[currentBankKey].chords[idx];
         activeRightVoices[idx] = createChordVoice(chord, padEl);
       } else {
-        activeRightVoices[idx] = createHarmonicVoice(RIGHT_HARMONICS[idx], padEl);
+        activeRightVoices[idx] = createHarmonicVoice(SCALE_RIGHT[idx], padEl);
       }
       updateCenterLabels();
     }
@@ -640,11 +656,11 @@
       const mode = getSoundMode();
       const chords = CHORD_BANKS[currentBankKey].chords;
 
-      if (mode === "harmonics") {
-        leftPanelTitle.textContent = "Mano Izq · Armónicos";
-        rightPanelTitle.textContent = "Mano Der · Armónicos";
-        leftPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = LEFT_HARMONICS[i].name);
-        rightPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = RIGHT_HARMONICS[i].name);
+      if (mode === "scale") {
+        leftPanelTitle.textContent = "Mano Izq · Escala (1/2)";
+        rightPanelTitle.textContent = "Mano Der · Escala (2/2)";
+        leftPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = SCALE_LEFT[i].name);
+        rightPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = SCALE_RIGHT[i].name);
       } else if (mode === "guitar") {
         leftPanelTitle.textContent = "Mano Izq · Guitarra";
         rightPanelTitle.textContent = "Mano Der · Guitarra";
@@ -652,9 +668,9 @@
         rightPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = chords[i].name);
       } else {
         leftPanelTitle.textContent = "Mano Izq · Acordes";
-        rightPanelTitle.textContent = "Mano Der · Armónicos";
+        rightPanelTitle.textContent = "Mano Der · Notas";
         leftPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = chords[i].name);
-        rightPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = RIGHT_HARMONICS[i].name);
+        rightPads.forEach((pad, i) => pad.querySelector(".n-lbl").textContent = SCALE_RIGHT[i].name);
       }
     }
 
