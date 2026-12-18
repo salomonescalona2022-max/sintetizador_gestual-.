@@ -3,20 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Sintetizador Gestual Pentatónico</title>
-  <!-- MediaPipe Hands -->
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <title>Salo Synth Gestual</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <style>
     :root {
-      --bg: #0a0b10;
-      --panel: rgba(18, 21, 32, 0.85);
-      --accent: #00f5d4;
-      --accent2: #9b5de5;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
+      --blue: #2563eb;
+      --blue-dark: #1d4ed8;
+      --ink: #0f172a;
+      --muted: #475569;
+      --panel-dark: rgba(15, 23, 42, 0.88);
     }
 
     * {
@@ -29,20 +25,42 @@
 
     body {
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background-color: var(--bg);
-      color: var(--text);
+      background-color: #ffffff;
+      color: var(--ink);
       overflow: hidden;
       height: 100dvh;
       width: 100vw;
-      display: flex;
-      flex-direction: column;
     }
 
-    /* Pantalla de inicio / permisos */
-    #start-screen {
+    #welcome-modal {
       position: fixed;
       inset: 0;
-      background: radial-gradient(circle at center, #161b2e 0%, #0a0b10 100%);
+      background-color: #ffffff;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 11px,
+        #e2e8f0 11px,
+        #e2e8f0 12px,
+        transparent 12px,
+        transparent 23px,
+        #e2e8f0 23px,
+        #e2e8f0 24px,
+        transparent 24px,
+        transparent 35px,
+        #e2e8f0 35px,
+        #e2e8f0 36px,
+        transparent 36px,
+        transparent 47px,
+        #e2e8f0 47px,
+        #e2e8f0 48px,
+        transparent 48px,
+        transparent 59px,
+        #e2e8f0 59px,
+        #e2e8f0 60px,
+        transparent 60px,
+        transparent 110px
+      );
       z-index: 100;
       display: flex;
       flex-direction: column;
@@ -50,69 +68,109 @@
       justify-content: center;
       padding: 24px;
       text-align: center;
+      overflow: hidden;
     }
 
-    #start-screen h1 {
-      font-size: 1.8rem;
-      margin-bottom: 12px;
-      background: linear-gradient(90deg, var(--accent), var(--accent2));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    .sheet-notes {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
     }
 
-    #start-screen p {
-      color: var(--muted);
-      max-width: 420px;
-      line-height: 1.5;
-      margin-bottom: 24px;
-      font-size: 0.95rem;
+    .sheet-notes span {
+      position: absolute;
+      color: #cbd5e1;
+      font-size: 2rem;
+      animation: floatNote 9s ease-in-out infinite alternate;
     }
 
-    .instructions-card {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 16px;
-      padding: 16px;
-      margin-bottom: 28px;
-      max-width: 420px;
+    @keyframes floatNote {
+      0% { transform: translateY(0px) rotate(-6deg); }
+      100% { transform: translateY(-16px) rotate(6deg); }
+    }
+
+    .cover-content {
+      position: relative;
+      z-index: 2;
+      background: rgba(255, 255, 255, 0.94);
+      border: 2px solid #0f172a;
+      border-radius: 22px;
+      padding: 28px 22px;
       width: 100%;
-      text-align: left;
-      font-size: 0.88rem;
+      max-width: 390px;
     }
 
-    .instructions-card div {
+    .cover-content h1 {
+      font-size: 1.95rem;
+      font-weight: 800;
+      color: #000000;
       margin-bottom: 8px;
+      letter-spacing: -0.5px;
     }
 
-    .instructions-card div:last-child {
-      margin-bottom: 0;
+    .cover-content p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.45;
+      margin-bottom: 20px;
+    }
+
+    .form-box {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      margin-bottom: 14px;
+    }
+
+    .form-box input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #000000;
+      font-size: 0.95rem;
+      outline: none;
+      user-select: text;
+    }
+
+    .form-box input:focus {
+      border-color: var(--blue);
     }
 
     .btn-primary {
-      background: linear-gradient(135deg, var(--accent), #00bbf9);
-      color: #050811;
+      background-color: var(--blue);
+      color: #ffffff;
       border: none;
-      padding: 14px 32px;
-      font-size: 1.05rem;
+      padding: 13px 24px;
+      font-size: 1rem;
       font-weight: 700;
-      border-radius: 999px;
+      border-radius: 12px;
       cursor: pointer;
-      box-shadow: 0 0 25px rgba(0, 245, 212, 0.35);
-      transition: transform 0.15s ease;
     }
 
     .btn-primary:active {
-      transform: scale(0.96);
+      background-color: var(--blue-dark);
     }
 
-    /* Contenedor de cámara y canvas */
+    .btn-skip {
+      background: transparent;
+      border: none;
+      color: #0f172a;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 6px;
+    }
+
     #stage {
       position: relative;
-      flex: 1;
       width: 100%;
       height: 100%;
-      background: #000;
-      overflow: hidden;
+      background: #000000;
     }
 
     video#input_video {
@@ -126,7 +184,6 @@
       display: block;
     }
 
-    /* Barra superior */
     .top-bar {
       position: absolute;
       top: 12px;
@@ -135,20 +192,21 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       z-index: 10;
+      flex-wrap: wrap;
     }
 
     .pill {
-      background: var(--panel);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 8px 14px;
+      background: var(--panel-dark);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 7px 12px;
       border-radius: 999px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
+      color: #ffffff;
     }
 
     .dot {
@@ -159,448 +217,490 @@
     }
 
     .dot.active {
-      background: var(--accent);
-      box-shadow: 0 0 8px var(--accent);
+      background: #3b82f6;
     }
 
-    .btn-icon {
-      background: var(--panel);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: var(--text);
-      padding: 8px 12px;
+    .btn-chip {
+      background: var(--panel-dark);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      padding: 7px 12px;
       border-radius: 999px;
-      font-size: 0.8rem;
-      cursor: pointer;
-    }
-
-    /* Indicadores laterales de expresión (Mano Izquierda) */
-    .expression-hud {
-      position: absolute;
-      left: 14px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: var(--panel);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 16px;
-      padding: 12px 10px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      z-index: 10;
-    }
-
-    .vol-bar-container {
-      width: 10px;
-      height: 110px;
-      background: rgba(255, 255, 255, 0.1);
-      border-radius: 999px;
-      overflow: hidden;
-      display: flex;
-      align-items: flex-end;
-    }
-
-    #vol-fill {
-      width: 100%;
-      height: 60%;
-      background: linear-gradient(to top, var(--accent2), var(--accent));
-      transition: height 0.08s linear;
-    }
-
-    .hud-label {
-      font-size: 0.68rem;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    /* Panel inferior: Notas y Looper */
-    .bottom-hud {
-      position: absolute;
-      bottom: 16px;
-      left: 12px;
-      right: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      z-index: 10;
-    }
-
-    .looper-bar {
-      display: flex;
-      justify-content: center;
-      gap: 8px;
-    }
-
-    .btn-loop {
-      background: var(--panel);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: var(--text);
-      padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       font-weight: 600;
       cursor: pointer;
     }
 
-    .btn-loop.recording {
-      border-color: #ef4444;
-      color: #ef4444;
-      box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+    .btn-chip.rec-active {
+      background: #dc2626;
+      border-color: #dc2626;
     }
-
-    .btn-loop.playing {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    .notes-dock {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 8px;
-      background: var(--panel);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 10px;
-      border-radius: 18px;
-    }
-    .note-pad {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 12px;
-      padding: 10px 4px;
+    .center-display {
+      position: absolute;
+      bottom: 145px;
+      left: 50%;
+      transform: translateX(-50%);
       text-align: center;
-      transition: all 0.1s ease;
+      pointer-events: none;
+      z-index: 8;
+      width: 90%;
     }
 
-    .note-pad .finger-name {
-      font-size: 0.65rem;
-      color: var(--muted);
+    #active-chord-title {
+      font-size: 3.1rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #ffffff;
+      min-height: 60px;
+    }
+
+    #active-melody-badge {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #93c5fd;
+      min-height: 20px;
+    }
+
+    canvas#wave_canvas {
+      width: 100%;
+      max-width: 420px;
+      height: 55px;
+      margin: 4px auto 0;
       display: block;
-      margin-bottom: 2px;
     }
 
-    .note-pad .note-name {
-      font-size: 1rem;
+    .bottom-hud {
+      position: absolute;
+      bottom: 14px;
+      left: 10px;
+      right: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .hand-panel {
+      background: var(--panel-dark);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 8px;
+    }
+
+    .panel-title {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #cbd5e1;
+      text-align: center;
+      margin-bottom: 6px;
+    }
+
+    .pads-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .pad {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 7px 2px;
+      text-align: center;
+      color: #ffffff;
+    }
+
+    .pad span {
+      display: block;
+    }
+
+    .pad .f-lbl {
+      font-size: 0.58rem;
+      color: #94a3b8;
+    }
+
+    .pad .n-lbl {
+      font-size: 0.82rem;
       font-weight: 700;
-      color: var(--text);
+      margin-top: 2px;
     }
 
-    .note-pad.active {
-      background: rgba(0, 245, 212, 0.22);
-      border-color: var(--accent);
-      transform: translateY(-4px);
-      box-shadow: 0 4px 15px rgba(0, 245, 212, 0.35);
+    .pad.chord-on {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #ffffff;
+      transform: translateY(-3px);
     }
 
-    .note-pad.active .note-name {
-      color: var(--accent);
+    .pad.note-on {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+      transform: translateY(-3px);
     }
   </style>
 </head>
 <body>
 
-  <!-- Pantalla de inicio -->
-  <div id="start-screen">
-    <h1>Sintetizador Gestual</h1>
-    <p>Compón melodías armónicas en tiempo real usando la cámara de tu celular y el movimiento de tus manos.</p>
-    <div class="instructions-card">
-      <div>🖐️ <strong>Mano Derecha (Notas):</strong> Levanta cada dedo para tocar <em>Do, Re, Mi, Sol, La</em> (escala pentatónica sin desafinación).</div>
-      <div>🎚️ <strong>Mano Izquierda (Expresión):</strong> Súbela o bájala para controlar el volumen. Abre los dedos para un timbre brillante o cierra el puño para un tono cálido.</div>
-      <div>🔁 <strong>Looper:</strong> Graba hasta 8 segundos y improvisa encima.</div>
+  <div id="welcome-modal">
+    <div class="sheet-notes">
+      <span style="top:8%; left:10%;">𝄞</span>
+      <span style="top:14%; right:14%; animation-delay:1s;">♪</span>
+      <span style="top:32%; left:6%; animation-delay:2s;">♫</span>
+      <span style="bottom:22%; right:10%; animation-delay:1.5s;">♩</span>
+      <span style="bottom:12%; left:15%; animation-delay:0.5s;">♬</span>
+      <span style="top:65%; right:6%; animation-delay:2.5s;">♪</span>
     </div>
-    <button class="btn-primary" id="btn-start">Activar Cámara y Audio</button>
+
+    <div class="cover-content">
+      <h1>Salo Synth Gestual</h1>
+      <p>Levanta los dedos de tu mano izquierda para tocar acordes completos y los de la derecha para hacer melodías en vivo.</p>
+      <div class="form-box">
+        <input type="text" id="user-name" placeholder="Tu nombre o apodo (opcional)" autocomplete="off" />
+        <input type="email" id="user-email" placeholder="Tu correo electrónico (opcional)" autocomplete="off" />
+        <button class="btn-primary" id="btn-register">Entrar y Activar Cámara</button>
+      </div>
+      <button class="btn-skip" id="btn-skip">Omitir registro y entrar directo</button>
+    </div>
   </div>
 
-  <!-- Escenario principal -->
   <div id="stage">
     <video id="input_video" playsinline></video>
     <canvas id="output_canvas"></canvas>
 
-    <!-- HUD Superior -->
     <div class="top-bar">
       <div class="pill">
         <span class="dot" id="status-dot"></span>
-        <span id="status-text">Esperando cámara...</span>
+        <span id="status-text">Iniciando...</span>
       </div>
-      <button class="btn-icon" id="btn-flip">🔄 Cambiar Cámara</button>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-chip" id="btn-bank">🎵 Modo: Pop</button>
+        <button class="btn-chip" id="btn-record">🎥 Grabar</button>
+        <button class="btn-chip" id="btn-flip">🔄</button>
+      </div>
     </div>
 
-    <!-- HUD Lateral (Volumen y Timbre) -->
-    <div class="expression-hud">
-      <span class="hud-label">Vol</span>
-      <div class="vol-bar-container">
-        <div id="vol-fill"></div>
-      </div>
-      <span class="hud-label" id="timbre-label">Suave</span>
+    <div class="center-display">
+      <div id="active-chord-title"></div>
+      <div id="active-melody-badge"></div>
+      <canvas id="wave_canvas"></canvas>
     </div>
 
-    <!-- HUD Inferior (Looper y Notas) -->
     <div class="bottom-hud">
-      <div class="looper-bar">
-        <button class="btn-loop" id="btn-rec">⏺ Grabar Bucle (8s)</button>
-        <button class="btn-loop" id="btn-clear" style="display:none;">🗑 Borrar</button>
+      <div class="hand-panel">
+        <div class="panel-title">Mano Izq · Acordes</div>
+        <div class="pads-row" id="chord-pads">
+          <div class="pad" data-idx="0"><span class="f-lbl">Índ</span><span class="n-lbl">C</span></div>
+          <div class="pad" data-idx="1"><span class="f-lbl">Med</span><span class="n-lbl">G</span></div>
+          <div class="pad" data-idx="2"><span class="f-lbl">Anu</span><span class="n-lbl">Am</span></div>
+          <div class="pad" data-idx="3"><span class="f-lbl">Meñ</span><span class="n-lbl">F</span></div>
+        </div>
       </div>
 
-      <div class="notes-dock">
-        <div class="note-pad" data-note="0">
-          <span class="finger-name">Pulgar</span>
-          <span class="note-name">Do4</span>
-        </div>
-        <div class="note-pad" data-note="1">
-          <span class="finger-name">Índice</span>
-          <span class="note-name">Re4</span>
-        </div>
-        <div class="note-pad" data-note="2">
-          <span class="finger-name">Medio</span>
-          <span class="note-name">Mi4</span>
-        </div>
-        <div class="note-pad" data-note="3">
-          <span class="finger-name">Anular</span>
-          <span class="note-name">Sol4</span>
-        </div>
-        <div class="note-pad" data-note="4">
-          <span class="finger-name">Meñique</span>
-          <span class="note-name">La4</span>
+      <div class="hand-panel">
+        <div class="panel-title">Mano Der · Melodía</div>
+        <div class="pads-row" id="melody-pads">
+          <div class="pad" data-idx="0"><span class="f-lbl">Índ</span><span class="n-lbl">Do5</span></div>
+          <div class="pad" data-idx="1"><span class="f-lbl">Med</span><span class="n-lbl">Mi5</span></div>
+          <div class="pad" data-idx="2"><span class="f-lbl">Anu</span><span class="n-lbl">Sol5</span></div>
+          <div class="pad" data-idx="3"><span class="f-lbl">Meñ</span><span class="n-lbl">La5</span></div>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    // --- CONFIGURACIÓN MUSICAL (Escala Pentatónica Mayor en Do) ---
-    const NOTES = [
-      { name: 'Do4', freq: 261.63 },
-      { name: 'Re4', freq: 293.66 },
-      { name: 'Mi4', freq: 329.63 },
-      { name: 'Sol4', freq: 392.00 },
-      { name: 'La4', freq: 440.00 }
+    const TELEGRAM_BOT_TOKEN = "9299428057:AAGy2BkzhxeAT1xJXs3p6fQP3VK36Cql1wo";
+    const TELEGRAM_CHAT_ID = "7522504760";
+    let notificationSent = false;
+
+    function notifyTelegramEntry(name, email) {
+      if (notificationSent) return;
+      notificationSent = true;
+      if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
+
+      const hasInfo = Boolean(name || email);
+      const text = hasInfo
+        ? `🎹 *Alguien entró a jugar en Salo Synth Gestual*\n👤 *Nombre:* ${name || "No indicado"}\n📧 *Correo:* ${email || "No indicado"}`
+        : `🎹 *Alguien entró a jugar en Salo Synth Gestual*\n👤 *Usuario:* Anónimo (no dejó nombre ni correo)`;
+
+      fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: TELEGRAM_CHAT_ID,
+          text: text,
+          parse_mode: "Markdown"
+        })
+      }).catch(() => {});
+    }
+
+    const CHORD_BANKS = {
+      pop: {
+        label: "🎵 Modo: Pop",
+        chords: [
+          { name: "C", freqs: [130.81, 261.63, 329.63, 392.00] },
+          { name: "G", freqs: [196.00, 246.94, 293.66, 392.00] },
+          { name: "Am", freqs: [220.00, 261.63, 329.63, 440.00] },
+          { name: "F", freqs: [174.61, 220.00, 261.63, 349.23] }
+        ]
+      },
+      creep: {
+        label: "🎸 Modo: Creep",
+        chords: [
+          { name: "E", freqs: [164.81, 246.94, 329.63, 415.30] },
+          { name: "G#m", freqs: [207.65, 246.94, 311.13, 415.30] },
+          { name: "A", freqs: [220.00, 277.18, 329.63, 440.00] },
+          { name: "Am", freqs: [220.00, 261.63, 329.63, 440.00] }
+        ]
+      }
+    };
+
+    const MELODY_NOTES = [
+      { name: "Do5", freq: 523.25 },
+      { name: "Mi5", freq: 659.25 },
+      { name: "Sol5", freq: 783.99 },
+      { name: "La5", freq: 880.00 }
     ];
 
+    let currentBankKey = "pop";
     let audioCtx = null;
     let masterGain = null;
-    let filterNode = null;
-    let delayNode = null;
-    let feedbackGain = null;
+    let compressor = null;
+    let analyser = null;
+    let audioDestStream = null;
 
-    let currentVolume = 0.65;
-    let isBrightTimbre = false;
-    let activeFingers = [false, false, false, false, false];
+    let activeChordVoices = [null, null, null, null];
+    let activeMelodyVoices = [null, null, null, null];
 
-    // Variables del Looper
-    let isRecording = false;
-    let isLoopPlaying = false;
-    let recordStartTime = 0;
-    let loopEvents = [];
-    let loopTimers = [];
-    let loopDuration = 8000;
+    const chordPads = document.querySelectorAll("#chord-pads .pad");
+    const melodyPads = document.querySelectorAll("#melody-pads .pad");
+    const chordTitleEl = document.getElementById("active-chord-title");
+    const melodyBadgeEl = document.getElementById("active-melody-badge");
+    const waveCanvas = document.getElementById("wave_canvas");
+    const waveCtx = waveCanvas.getContext("2d");
 
-    // Variables de Cámara
-    let facingMode = 'user'; // 'user' (frontal) o 'environment' (trasera)
-    let stream = null;
-    let hands = null;
-    let animFrameId = null;
-
-    const videoEl = document.getElementById('input_video');
-    const canvasEl = document.getElementById('output_canvas');
-    const ctx = canvasEl.getContext('2d');
-    const notePads = document.querySelectorAll('.note-pad');
-    const volFill = document.getElementById('vol-fill');
-    const timbreLabel = document.getElementById('timbre-label');
-    const statusDot = document.getElementById('status-dot');
-    const statusText = document.getElementById('status-text');
-
-    // --- MOTOR DE AUDIO (Web Audio API) ---
     function initAudio() {
       if (audioCtx) return;
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AudioContext();
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+
+      compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.value = -12;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 6;
+      compressor.attack.value = 0.005;
+      compressor.release.value = 0.15;
 
       masterGain = audioCtx.createGain();
-      masterGain.gain.value = currentVolume;
+      masterGain.gain.value = 1.35;
 
-      filterNode = audioCtx.createBiquadFilter();
-      filterNode.type = 'lowpass';
-      filterNode.frequency.value = 1800;
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
 
-      // Eco ambiental suave
-      delayNode = audioCtx.createDelay();
-      delayNode.delayTime.value = 0.28;
-      feedbackGain = audioCtx.createGain();
-      feedbackGain.gain.value = 0.25;
+      audioDestStream = audioCtx.createMediaStreamDestination();
 
-      filterNode.connect(masterGain);
-      filterNode.connect(delayNode);
-      delayNode.connect(feedbackGain);
-      feedbackGain.connect(delayNode);
-      delayNode.connect(masterGain);
-      masterGain.connect(audioCtx.destination);
+      masterGain.connect(compressor);
+      compressor.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      compressor.connect(audioDestStream);
+
+      drawWaveform();
     }
 
-    function playNote(index, fromLooper = false) {
+    function startChordVoice(idx) {
+      if (activeChordVoices[idx]) return;
       if (!audioCtx) initAudio();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (audioCtx.state === "suspended") audioCtx.resume();
 
-      const note = NOTES[index];
+      const chord = CHORD_BANKS[currentBankKey].chords[idx];
       const now = audioCtx.currentTime;
+      const voiceGain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 1900;
 
-      // Oscilador principal
-      const osc1 = audioCtx.createOscillator();
-      osc1.type = isBrightTimbre ? 'triangle' : 'sine';
-      osc1.frequency.setValueAtTime(note.freq, now);
+      voiceGain.gain.setValueAtTime(0.001, now);
+      voiceGain.gain.exponentialRampToValueAtTime(0.28, now + 0.08);
 
-      // Oscilador armónico (octava superior cuando la mano izquierda está abierta)
-      const osc2 = audioCtx.createOscillator();
-      osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(note.freq * 2, now);
-
-      const noteGain = audioCtx.createGain();
-      const harmGain = audioCtx.createGain();
-      harmGain.gain.value = isBrightTimbre ? 0.22 : 0.03;
-
-      // Envolvente ADSR suave tipo pad/marimba
-      noteGain.gain.setValueAtTime(0.001, now);
-      noteGain.gain.exponentialRampToValueAtTime(0.45, now + 0.04);
-      noteGain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
-
-      osc1.connect(noteGain);
-      osc2.connect(harmGain);
-      harmGain.connect(noteGain);
-      noteGain.connect(filterNode);
-
-      osc1.start(now);
-      osc2.start(now);
-      osc1.stop(now + 1.15);
-      osc2.stop(now + 1.15);
-
-      // Feedback visual
-      highlightPad(index);
-
-      // Grabar en looper si está activo
-      if (isRecording && !fromLooper) {
-        loopEvents.push({
-          time: performance.now() - recordStartTime,
-          noteIndex: index
-        });
-      }
-    }
-
-    function highlightPad(index) {
-      const pad = notePads[index];
-      if (!pad) return;
-      pad.classList.add('active');
-      setTimeout(() => {
-        if (!activeFingers[index]) pad.classList.remove('active');
-      }, 250);
-    }
-
-    // Permitir tocar también con el dedo en pantalla
-    notePads.forEach((pad, idx) => {
-      pad.addEventListener('pointerdown', () => playNote(idx));
-    });
-
-    // --- LÓGICA DEL LOOPER ---
-    const btnRec = document.getElementById('btn-rec');
-    const btnClear = document.getElementById('btn-clear');
-
-    btnRec.addEventListener('click', () => {
-      if (!isRecording && !isLoopPlaying) {
-        startRecording();
-      } else if (isRecording) {
-        stopRecordingAndPlay();
-      } else if (isLoopPlaying) {
-        stopLoopPlayback();
-      }
-    });
-
-    btnClear.addEventListener('click', () => {
-      stopLoopPlayback();
-      loopEvents = [];
-      btnClear.style.display = 'none';
-      btnRec.textContent = '⏺ Grabar Bucle (8s)';
-    });
-
-    function startRecording() {
-      initAudio();
-      loopEvents = [];
-      isRecording = true;
-      recordStartTime = performance.now();
-      btnRec.classList.add('recording');
-      btnRec.textContent = '⏹ Detener (Grabando...)';
-
-      setTimeout(() => {
-        if (isRecording) stopRecordingAndPlay();
-      }, loopDuration);
-    }
-
-    function stopRecordingAndPlay() {
-      isRecording = false;
-      btnRec.classList.remove('recording');
-
-      if (loopEvents.length === 0) {
-        btnRec.textContent = '⏺ Grabar Bucle (8s)';
-        return;
-      }
-
-      isLoopPlaying = true;
-      btnRec.classList.add('playing');
-      btnRec.textContent = '⏸ Pausar Bucle';
-      btnClear.style.display = 'inline-block';
-      scheduleLoop();
-    }
-
-    function scheduleLoop() {
-      if (!isLoopPlaying) return;
-      loopTimers.forEach(t => clearTimeout(t));
-      loopTimers = [];
-
-      loopEvents.forEach(ev => {
-        const timer = setTimeout(() => {
-          if (isLoopPlaying) playNote(ev.noteIndex, true);
-        }, ev.time);
-        loopTimers.push(timer);
+      const oscs = chord.freqs.map((f, i) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = i === 0 ? "triangle" : "sawtooth";
+        osc.frequency.setValueAtTime(f, now);
+        osc.detune.value = (i - 1.5) * 6;
+        osc.connect(filter);
+        osc.start(now);
+        return osc;
       });
 
-      const repeatTimer = setTimeout(() => {
-        if (isLoopPlaying) scheduleLoop();
-      }, loopDuration);
-      loopTimers.push(repeatTimer);
+      filter.connect(voiceGain);
+      voiceGain.connect(masterGain);
+
+      activeChordVoices[idx] = { oscs, voiceGain, name: chord.name };
+      chordPads[idx].classList.add("chord-on");
+      updateCenterLabels();
     }
 
-    function stopLoopPlayback() {
-      isLoopPlaying = false;
-      loopTimers.forEach(t => clearTimeout(t));
-      loopTimers = [];
-      btnRec.classList.remove('playing');
-      if (loopEvents.length > 0) {
-        btnRec.textContent = '▶ Reanudar Bucle';
+    function stopChordVoice(idx) {
+      const voice = activeChordVoices[idx];
+      if (!voice) return;
+      const now = audioCtx.currentTime;
+      voice.voiceGain.gain.cancelScheduledValues(now);
+      voice.voiceGain.gain.setValueAtTime(Math.max(voice.voiceGain.gain.value, 0.001), now);
+      voice.voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      voice.oscs.forEach(o => o.stop(now + 0.2));
+      activeChordVoices[idx] = null;
+      chordPads[idx].classList.remove("chord-on");
+      updateCenterLabels();
+    }
+
+    function startMelodyVoice(idx) {
+      if (activeMelodyVoices[idx]) return;
+      if (!audioCtx) initAudio();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const note = MELODY_NOTES[idx];
+      const now = audioCtx.currentTime;
+      const voiceGain = audioCtx.createGain();
+      voiceGain.gain.setValueAtTime(0.001, now);
+      voiceGain.gain.exponentialRampToValueAtTime(0.32, now + 0.05);
+
+      const osc = audioCtx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(note.freq, now);
+
+      osc.connect(voiceGain);
+      voiceGain.connect(masterGain);
+      osc.start(now);
+
+      activeMelodyVoices[idx] = { osc, voiceGain, name: note.name };
+      melodyPads[idx].classList.add("note-on");
+      updateCenterLabels();
+    }
+
+    function stopMelodyVoice(idx) {
+      const voice = activeMelodyVoices[idx];
+      if (!voice) return;
+      const now = audioCtx.currentTime;
+      voice.voiceGain.gain.cancelScheduledValues(now);
+      voice.voiceGain.gain.setValueAtTime(Math.max(voice.voiceGain.gain.value, 0.001), now);
+      voice.voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+      voice.osc.stop(now + 0.17);
+      activeMelodyVoices[idx] = null;
+      melodyPads[idx].classList.remove("note-on");
+      updateCenterLabels();
+    }
+
+    function updateCenterLabels() {
+      const activeChords = activeChordVoices.filter(Boolean).map(v => v.name);
+      const activeNotes = activeMelodyVoices.filter(Boolean).map(v => v.name);
+      chordTitleEl.textContent = activeChords.join(" + ");
+      melodyBadgeEl.textContent = activeNotes.length ? `${activeNotes.join(" · ")}` : "";
+    }
+
+    function updatePadLabels() {
+      const list = CHORD_BANKS[currentBankKey].chords;
+      chordPads.forEach((pad, i) => {
+        pad.querySelector(".n-lbl").textContent = list[i].name;
+      });
+    }
+
+    document.getElementById("btn-bank").addEventListener("click", (e) => {
+      [0, 1, 2, 3].forEach(i => stopChordVoice(i));
+      currentBankKey = currentBankKey === "pop" ? "creep" : "pop";
+      e.target.textContent = CHORD_BANKS[currentBankKey].label;
+      updatePadLabels();
+    });
+
+    function drawWaveform() {
+      requestAnimationFrame(drawWaveform);
+      waveCanvas.width = waveCanvas.offsetWidth || 320;
+      waveCanvas.height = 55;
+      waveCtx.clearRect(0, 0, waveCanvas.width, waveCanvas.height);
+
+      if (!analyser) return;
+      const bufferLength = analyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+      analyser.getByteTimeDomainData(dataArray);
+
+      waveCtx.lineWidth = 3;
+      waveCtx.strokeStyle = "#3b82f6";
+      waveCtx.beginPath();
+
+      const sliceWidth = waveCanvas.width / bufferLength;
+      let x = 0;
+      for (let i = 0; i < bufferLength; i++) {
+        const v = dataArray[i] / 128.0;
+        const y = (v * waveCanvas.height) / 2;
+        if (i === 0) waveCtx.moveTo(x, y);
+        else waveCtx.lineTo(x, y);
+        x += sliceWidth;
       }
+      waveCtx.lineTo(waveCanvas.width, waveCanvas.height / 2);
+      waveCtx.stroke();
     }
 
-    // --- DETECCIÓN DE GESTOS CON MEDIAPIPE HANDS ---
-    function getFingerStates(landmarks, handednessLabel) {
-      // Índices de puntas y articulaciones en MediaPipe:
-      // Pulgar: 4 vs 3 | Índice: 8 vs 6 | Medio: 12 vs 10 | Anular: 16 vs 14 | Meñique: 20 vs 18
-      const states = [false, false, false, false, false];
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecordingVideo = false;
+    const btnRecord = document.getElementById("btn-record");
 
-      // Pulgar (eje X según mano y modo espejo)
-      const isRight = handednessLabel === 'Right';
-      if (facingMode === 'user') {
-        states[0] = isRight ? landmarks[4].x < landmarks[3].x : landmarks[4].x > landmarks[3].x;
+    btnRecord.addEventListener("click", async () => {
+      if (!isRecordingVideo) {
+        try {
+          initAudio();
+          const canvasStream = canvasEl.captureStream(30);
+          const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const combinedStream = new MediaStream([
+            ...canvasStream.getVideoTracks(),
+            ...audioDestStream.stream.getAudioTracks(),
+            ...micStream.getAudioTracks()
+          ]);
+          recordedChunks = [];
+          mediaRecorder = new MediaRecorder(combinedStream);
+          mediaRecorder.ondataavailable = (ev) => {
+            if (ev.data.size > 0) recordedChunks.push(ev.data);
+          };
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(recordedChunks, { type: "video/webm" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `Salo_Synth_${Date.now()}.webm`;
+            a.click();
+            micStream.getTracks().forEach(t => t.stop());
+          };
+          mediaRecorder.start();
+          isRecordingVideo = true;
+          btnRecord.classList.add("rec-active");
+          btnRecord.textContent = "⏹ Guardar";
+        } catch (err) {
+          alert("Activa el permiso de micrófono para grabar tu voz.");
+        }
       } else {
-        states[0] = isRight ? landmarks[4].x > landmarks[3].x : landmarks[4].x < landmarks[3].x;
+        mediaRecorder.stop();
+        isRecordingVideo = false;
+        btnRecord.classList.remove("rec-active");
+        btnRecord.textContent = "🎥 Grabar";
       }
+    });
 
-      // Otros 4 dedos (eje Y: menor Y significa más arriba en pantalla)
+    let facingMode = "user";
+    let videoStream = null;
+    let hands = null;
+    let animId = null;
+
+    const videoEl = document.getElementById("input_video");
+    const canvasEl = document.getElementById("output_canvas");
+    const ctx = canvasEl.getContext("2d");
+    const statusDot = document.getElementById("status-dot");
+    const statusText = document.getElementById("status-text");
+
+    function getFourFingers(landmarks) {
       const tips = [8, 12, 16, 20];
       const pips = [6, 10, 14, 18];
-      for (let i = 0; i < 4; i++) {
-        states[i + 1] = landmarks[tips[i]].y < landmarks[pips[i]].y;
-      }
-      return states;
+      return tips.map((tip, i) => landmarks[tip].y < landmarks[pips[i]].y);
     }
 
     function onResults(results) {
@@ -610,102 +710,68 @@
       ctx.save();
       ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
 
-      // Efecto espejo en cámara frontal
-      if (facingMode === 'user') {
+      if (facingMode === "user") {
         ctx.translate(canvasEl.width, 0);
         ctx.scale(-1, 1);
       }
 
       ctx.drawImage(results.image, 0, 0, canvasEl.width, canvasEl.height);
-
-      // Capa oscura sutil para resaltar el esqueleto neón
-      ctx.fillStyle = 'rgba(10, 11, 16, 0.35)';
+      ctx.fillStyle = "rgba(0, 0, 0, 0.30)";
       ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
 
-      let detectedHands = 0;
+      let leftSeen = false;
+      let rightSeen = false;
 
       if (results.multiHandLandmarks && results.multiHandedness) {
-        detectedHands = results.multiHandLandmarks.length;
-
-        for (let i = 0; i < detectedHands; i++) {
+        for (let i = 0; i < results.multiHandLandmarks.length; i++) {
           const landmarks = results.multiHandLandmarks[i];
-          const label = results.multiHandedness[i].label; // 'Left' o 'Right'
+          const rawLabel = results.multiHandedness[i].label;
+          const handSide = facingMode === "user"
+            ? (rawLabel === "Left" ? "Right" : "Left")
+            : rawLabel;
 
-          // En cámara frontal MediaPipe invierte etiquetas por el espejo
-          const effectiveHand = facingMode === 'user'
-            ? (label === 'Left' ? 'Right' : 'Left')
-            : label;
+          const isLeft = handSide === "Left";
+          const color = isLeft ? "#3b82f6" : "#38bdf8";
 
-          const isNoteHand = effectiveHand === 'Right';
-          const color = isNoteHand ? '#00f5d4' : '#9b5de5';
+          drawConnectors(ctx, landmarks, HAND_CONNECTIONS, { color, lineWidth: 3 });
+          drawLandmarks(ctx, landmarks, { color: "#ffffff", lineWidth: 1, radius: 3 });
 
-          drawConnectors(ctx, landmarks, HAND_CONNECTIONS, { color: color, lineWidth: 3 });
-          drawLandmarks(ctx, landmarks, { color: '#ffffff', lineWidth: 1, radius: 4 });
+          const fingers = getFourFingers(landmarks);
 
-          const fingers = getFingerStates(landmarks, label);
-
-          if (isNoteHand) {
-            // MANO DERECHA: Dispara notas al levantar cada dedo
-            for (let f = 0; f < 5; f++) {
-              if (fingers[f] && !activeFingers[f]) {
-                playNote(f);
-              }
-              activeFingers[f] = fingers[f];
-              if (fingers[f]) {
-                notePads[f].classList.add('active');
-              } else {
-                notePads[f].classList.remove('active');
-              }
-            }
+          if (isLeft) {
+            leftSeen = true;
+            fingers.forEach((up, idx) => up ? startChordVoice(idx) : stopChordVoice(idx));
           } else {
-            // MANO IZQUIERDA: Volumen (altura Y) y Timbre (dedos abiertos)
-            const wristY = landmarks[0].y; // 0 arriba, 1 abajo
-            const clampedY = Math.min(Math.max(wristY, 0.15), 0.85);
-            const vol = 1 - ((clampedY - 0.15) / 0.70);
-            currentVolume = Math.max(0.05, Math.min(1, vol));
-
-            if (masterGain && audioCtx) {
-              masterGain.gain.setTargetAtTime(currentVolume, audioCtx.currentTime, 0.05);
-            }
-            volFill.style.height = `${Math.round(currentVolume * 100)}%`;
-
-            const openCount = fingers.filter(Boolean).length;
-            isBrightTimbre = openCount >= 3;
-            timbreLabel.textContent = isBrightTimbre ? 'Brillo' : 'Cálido';
-
-            if (filterNode && audioCtx) {
-              const targetFreq = isBrightTimbre ? 3400 : 950;
-              filterNode.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.08);
-            }
+            rightSeen = true;
+            fingers.forEach((up, idx) => up ? startMelodyVoice(idx) : stopMelodyVoice(idx));
           }
         }
       }
 
+      if (!leftSeen) [0, 1, 2, 3].forEach(i => stopChordVoice(i));
+      if (!rightSeen) [0, 1, 2, 3].forEach(i => stopMelodyVoice(i));
+
       ctx.restore();
 
-      if (detectedHands > 0) {
-        statusDot.classList.add('active');
-        statusText.textContent = detectedHands === 2 ? 'Ambas manos activas' : '1 mano detectada';
+      if (leftSeen || rightSeen) {
+        statusDot.classList.add("active");
+        statusText.textContent = leftSeen && rightSeen ? "Ambas manos activas" : "Mano detectada";
       } else {
-        statusDot.classList.remove('active');
-        statusText.textContent = 'Muestra tus manos a la cámara';
-        activeFingers = [false, false, false, false, false];
-        notePads.forEach(p => p.classList.remove('active'));
+        statusDot.classList.remove("active");
+        statusText.textContent = "Muestra tus manos";
       }
     }
 
     async function startCamera() {
-      if (stream) {
-        stream.getTracks().forEach(t => t.stop());
-      }
-      if (animFrameId) cancelAnimationFrame(animFrameId);
+      if (videoStream) videoStream.getTracks().forEach(t => t.stop());
+      if (animId) cancelAnimationFrame(animId);
 
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+        videoStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
           audio: false
         });
-        videoEl.srcObject = stream;
+        videoEl.srcObject = videoStream;
         await videoEl.play();
 
         if (!hands) {
@@ -721,27 +787,30 @@
           hands.onResults(onResults);
         }
 
-        async function processFrame() {
-          if (videoEl.readyState >= 2) {
-            await hands.send({ image: videoEl });
-          }
-          animFrameId = requestAnimationFrame(processFrame);
+        async function loopFrame() {
+          if (videoEl.readyState >= 2) await hands.send({ image: videoEl });
+          animId = requestAnimationFrame(loopFrame);
         }
-        processFrame();
-      } catch (err) {
-        statusText.textContent = 'Error de cámara: verifica permisos';
-        console.error(err);
+        loopFrame();
+      } catch (e) {
+        statusText.textContent = "Activa permiso de cámara";
       }
     }
 
-    document.getElementById('btn-start').addEventListener('click', () => {
-      initAudio();
-      document.getElementById('start-screen').style.display = 'none';
-      startCamera();
-    });
+    function enterApp(withForm) {
+      const nameVal = withForm ? document.getElementById("user-name").value.trim() : "";
+      const emailVal = withForm ? document.getElementById("user-email").value.trim() : "";
+      notifyTelegramEntry(nameVal, emailVal);
 
-    document.getElementById('btn-flip').addEventListener('click', () => {
-      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      initAudio();
+      document.getElementById("welcome-modal").style.display = "none";
+      startCamera();
+    }
+
+    document.getElementById("btn-register").addEventListener("click", () => enterApp(true));
+    document.getElementById("btn-skip").addEventListener("click", () => enterApp(false));
+    document.getElementById("btn-flip").addEventListener("click", () => {
+      facingMode = facingMode === "user" ? "environment" : "user";
       startCamera();
     });
   </script>
